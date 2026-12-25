@@ -1,94 +1,106 @@
 # Vyapaar AI
 
-This repository contains a browser-based small-business dashboard and its local APIs. The dashboard presents business metrics and operational views; the Python and Node.js services provide data APIs, voice/AI integration endpoints, collections actions, and ledger/Excel operations. The implementation is split across the top-level files rather than the separate Next.js app under `frontend/`.
+Vyapaar AI is a small-business operations dashboard with a browser UI, a FastAPI backend, and a Node.js service for ledger and collections workflows. The main runtime reads the checked-in CSV, SQLite, and Excel data files and exposes KPI, reporting, inventory, customer, supplier, expense, payment, and voice/AI integration features. The `frontend/` directory is a separate Next.js starter and is not used by the top-level dashboard runtime.
 
-## What is implemented
+## Verified features
 
-- **Dashboard:** `index.html`, `app.js`, `styles.css`, and `splash.css` provide views for KPIs, sales, products, customers, suppliers, inventory, expenses, payments, forecasts, and recommendations.
-- **Python API:** `api.py` is a FastAPI application. Its routes cover dashboard data, chat and business-advisor tools, pricing and growth advice, fraud-guard actions, voice-agent calls and webhooks, speech-to-text, and ledger operations. Some integrations require provider configuration (see below).
-- **Node.js service:** `server.js` is an Express application with collections and ledger endpoints. It uses ExcelJS for workbook operations and Nodemailer for optional payment-reminder email.
-- **Local data:** the repository includes a SQLite database, CSV files, and Excel workbooks. The services use these checked-in files; there is no separate data download step.
+- Browser dashboard with navigation for KPIs, sales analytics, products, customers, suppliers, inventory, expenses, payments, forecasts, recommendations, and collections.
+- FastAPI routes in `api.py` for dashboard data, SQLite-backed reports, ledger operations, collections proxying, voice-call flows, speech-to-text, and optional AI/advisor integrations.
+- Express routes in `server.js` for collections and ledger operations, Excel workbook updates, workbook backups, and optional payment-reminder email.
+- CSV datasets are imported into `sme_data.db` by the Python service; Excel workbooks under `data/` are used for ledger and collections workflows.
+- Optional integrations for Gemini, NVIDIA, Sarvam, Gnani, DronaHQ, and Bolna-style voice agents, configured through environment variables.
 
-## Architecture and entry points
+## Tech stack
 
-| Component | Entry point | Default address / role |
-|---|---|---|
-| Dashboard and Python API | `api.py` | `http://localhost:8080/`; FastAPI serves the dashboard and API |
-| Collections and ledger service | `server.js` | Port `3000`; FastAPI forwards collections requests to this service |
-| Browser assets | `index.html`, `app.js`, `styles.css`, `splash.css` | Loaded by the dashboard served from the Python API |
-| Workbook data | `data/collections.xlsx`, `data/ledger.xlsx` | Read and updated by the services |
-| Separate frontend project | `frontend/` | Next.js app with its own package manifest; it is not the top-level dashboard runtime |
+- Python 3, FastAPI, Uvicorn, SQLite, pandas, openpyxl, requests, and `python-dotenv`
+- Node.js, Express, ExcelJS, node-fetch, Nodemailer, and `dotenv`
+- Vanilla HTML, CSS, and JavaScript for the primary dashboard
+- Optional Docker/Render deployment via `Dockerfile`, `start.sh`, and `render.yaml`
 
-## Prerequisites
+## Repository structure
 
-- Python 3 and `pip`
-- Node.js and `npm`
-- Git
-
-## Run locally
-
-Clone this repository and prepare the environment:
-
-```bash
-git clone https://github.com/adithya6845/Vyapaar-AI.git
-cd Vyapaar-AI
-cp .env.example .env
+```text
+.
+├── api.py                 # FastAPI app and data/integration routes
+├── server.js              # Express ledger and collections service
+├── index.html             # Primary dashboard page
+├── app.js                 # Dashboard behavior and API calls
+├── styles.css             # Dashboard styles
+├── data/                  # Runtime Excel workbooks
+├── *.csv                  # Seed business datasets
+├── sme_data.db            # Checked-in SQLite data store
+├── frontend/              # Separate Next.js starter app (not wired to api.py)
+├── hardware/              # Kiosk service notes and boot script
+├── email farud/           # Email-related sample data and notes
+├── README_COLLECTIONS.md  # Collections integration details
+├── requirements.txt       # Python dependencies
+├── package.json           # Node dependencies and start script
+├── start.sh               # Starts both backend services
+└── Dockerfile             # Container image definition
 ```
 
-Review `.env` before running it. Replace sample values with your own configuration, especially phone numbers and provider credentials. Do not commit `.env`.
+## Setup
 
-Install dependencies:
+Python 3.10+ and Node.js/npm are required. From the repository root:
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements.txt
 npm ci
+cp .env.example .env
 ```
 
-Start both services in separate terminals from the repository root:
+The `.env` file is optional for viewing the local dashboard, but provider-backed voice, AI, speech, SMTP, and protected webhook features require the corresponding values. Keep real keys, tokens, passwords, and phone numbers out of Git. The source currently contains development fallback phone numbers; replace them with explicit environment settings before enabling outbound calls.
+
+## Run locally
+
+Run the services in separate terminals from the repository root:
 
 ```bash
-# Terminal 1: collections and ledger service
+# Terminal 1: Node.js collections and Excel service
 npm start
 ```
 
 ```bash
-# Terminal 2: dashboard and Python API
+# Terminal 2: FastAPI dashboard and API
 . .venv/bin/activate
 python api.py
 ```
 
-Open `http://localhost:8080/` for the dashboard. The Python API defaults to port `8080` (`PORT`); the Node service defaults to port `3000` (`NODE_PORT`). The Python collections proxy also uses `NODE_PORT`.
+Open <http://localhost:8080/>. The Python service uses `PORT` (default `8080`), and the Node service uses `NODE_PORT` (default `3000`). `start.sh` starts both services together and is used by the Docker/Render configuration:
+
+```bash
+./start.sh
+```
 
 ## Configuration
 
-The services load a root `.env` file. The checked-in `.env.example` lists the primary settings. Configure only the integrations you intend to use; external-service credentials are not needed simply to install the packages, but related calls need valid provider configuration.
+The main variables are listed in `.env.example`:
 
-| Setting | Used for |
-|---|---|
-| `PORT`, `NODE_PORT` | FastAPI and Node.js listen ports; defaults are `8080` and `3000`. |
-| `VOICE_API_KEY` and agent IDs such as `COLLECTIONS_AGENT_ID`, `LEDGER_AGENT_ID`, `AGENT_ID_ADVISOR`, and `AGENT_ID_SUPPLIER` | Voice-provider API calls and the corresponding agents. The source accepts some alternate names as well. |
-| `LEDGER_SECRET` | Bearer-token checks on ledger and collections webhook/update routes. |
-| `GNANI_API_KEY` | Gnani speech-to-text requests. |
-| `GEMINI_API_KEY`, `DRONAHQ_WEBHOOK_URL`, `DRONAHQ_API_KEY`, `NVIDIA_API_KEY`, `SARVAM_API_KEY` | Optional AI, advisor, and speech-provider integrations used by routes in `api.py`. |
-| `DEFAULT_CUSTOMER_PHONE`, `DEFAULT_SUPPLIER_PHONE`, `OWNER_PHONE`, `TEST_MODE` | Phone targets and test behavior for voice/call flows. Review these settings before enabling outbound calls. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `FROM_EMAIL` | Optional SMTP delivery for payment-reminder email. |
+- `PORT`, `NODE_PORT`: service ports.
+- `VOICE_API_KEY` or the supported Bolna-compatible names plus agent IDs: voice calls and status syncing.
+- `LEDGER_SECRET`: bearer-token protection for selected ledger and collections routes.
+- `GEMINI_API_KEY`, `NVIDIA_API_KEY`, `SARVAM_API_KEY`, `GNANI_API_KEY`, `DRONAHQ_WEBHOOK_URL`, and `DRONAHQ_API_KEY`: optional AI and speech integrations.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `FROM_EMAIL`: optional reminder email delivery.
+- `DEFAULT_CUSTOMER_PHONE`, `DEFAULT_SUPPLIER_PHONE`, `OWNER_PHONE`, and `TEST_MODE`: call routing and test behavior.
 
-Never publish real API keys, webhook tokens, SMTP passwords, or personal phone numbers. Treat workbook and database contents as business data and back them up before testing write operations.
+See [README_COLLECTIONS.md](README_COLLECTIONS.md) for collections-specific webhook and API examples. Workbook and database files contain business-like sample data; back them up before testing write endpoints.
 
-## Tests and checks
+## Checks
 
-There is no top-level test script or checked-in unit-test suite. Basic syntax checks for the main entry points are:
+There is no checked-in unit-test suite or top-level test script. The lightweight syntax checks are:
 
 ```bash
 node --check server.js
-python -m compileall -q api.py
+node --check app.js
+python -m py_compile api.py
 ```
 
-These checks do not exercise provider integrations, API behavior, or workbook updates.
+## Images
 
-## Related documentation
+The repository includes [logo.png](logo.png), which is used as the project logo asset. No application screenshots are checked in.
 
-- [Collections integration notes](README_COLLECTIONS.md)
-- [Hardware kiosk notes](hardware/README.md)
+## Status and limitations
+
+The top-level dashboard and backend are a working prototype with substantial implemented code, but they are not presented as production-ready. Provider credentials and external services are required for voice/AI flows, the services write to local SQLite/Excel files, and there is no automated test suite. The `frontend/` Next.js app still contains the default starter page and should not be treated as an alternate implementation of the dashboard.
